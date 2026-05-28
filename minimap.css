@@ -1,0 +1,582 @@
+/* ═══════════════════════════════════════════════════════════
+   MiniMap - AI Chat Navigator
+   Game-style HUD minimap for ChatGPT, Claude & Perplexity
+   ═══════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ─── Container ─────────────────────────────────────────── */
+#mm-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 2147483647;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+
+  /* Glassmorphism */
+  background: rgba(8, 10, 20, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+
+  /* Border */
+  border: 1px solid rgba(0, 195, 255, 0.22);
+  border-radius: 14px;
+
+  /* Glow shadow */
+  box-shadow:
+    0 0 0 1px rgba(0, 195, 255, 0.04),
+    0 10px 40px rgba(0, 0, 0, 0.7),
+    0 0 50px rgba(0, 195, 255, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  transition:
+    width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+
+  width: 230px;
+  overflow: hidden;
+}
+
+#mm-container:hover {
+  border-color: rgba(0, 195, 255, 0.38);
+  box-shadow:
+    0 0 0 1px rgba(0, 195, 255, 0.08),
+    0 10px 40px rgba(0, 0, 0, 0.7),
+    0 0 70px rgba(0, 195, 255, 0.12);
+}
+
+#mm-container.mm-dragging {
+  cursor: grabbing !important;
+  border-color: rgba(0, 195, 255, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(0, 195, 255, 0.2),
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 80px rgba(0, 195, 255, 0.2);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+#mm-container.mm-expanded {
+  width: 310px;
+}
+
+/* ─── Header / Drag Handle ───────────────────────────────── */
+#mm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px 8px;
+  background: rgba(0, 195, 255, 0.05);
+  border-bottom: 1px solid rgba(0, 195, 255, 0.1);
+  cursor: grab;
+  border-radius: 13px 13px 0 0;
+}
+
+#mm-header:active {
+  cursor: grabbing;
+}
+
+#mm-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mm-title-text {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  color: rgba(0, 195, 255, 0.65);
+}
+
+.mm-title-accent {
+  color: #00c3ff;
+  text-shadow: 0 0 10px rgba(0, 195, 255, 0.6);
+}
+
+/* Pulsing radar dot */
+.mm-radar-pulse {
+  width: 7px;
+  height: 7px;
+  background: #00c3ff;
+  border-radius: 50%;
+  display: block;
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px #00c3ff, 0 0 14px rgba(0, 195, 255, 0.5);
+  animation: mm-dot-pulse 2.5s ease-in-out infinite;
+}
+
+.mm-radar-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1.5px solid rgba(0, 195, 255, 0.45);
+  border-radius: 50%;
+  animation: mm-ripple 2.5s ease-in-out infinite;
+}
+
+@keyframes mm-dot-pulse {
+  0%, 100% { box-shadow: 0 0 8px #00c3ff, 0 0 14px rgba(0, 195, 255, 0.5); }
+  50% { box-shadow: 0 0 14px #00c3ff, 0 0 28px rgba(0, 195, 255, 0.4), 0 0 40px rgba(0, 195, 255, 0.15); }
+}
+
+@keyframes mm-ripple {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Control buttons */
+#mm-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+#mm-controls button {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(200, 214, 229, 0.5);
+  border-radius: 7px;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  padding: 0;
+  line-height: 1;
+}
+
+#mm-controls button:hover {
+  background: rgba(0, 195, 255, 0.14);
+  color: #00c3ff;
+  box-shadow: 0 0 10px rgba(0, 195, 255, 0.15);
+}
+
+#mm-close-btn:hover {
+  background: rgba(255, 80, 80, 0.14) !important;
+  color: #ff5252 !important;
+  box-shadow: 0 0 10px rgba(255, 80, 80, 0.15) !important;
+}
+
+/* Rescan button spin animation */
+#mm-rescan-btn {
+  font-size: 13px !important;
+}
+
+#mm-rescan-btn.mm-spinning {
+  animation: mm-spin 0.7s linear infinite;
+  color: #00c3ff !important;
+  background: rgba(0, 195, 255, 0.12) !important;
+}
+
+#mm-rescan-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed !important;
+}
+
+@keyframes mm-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ─── Mini View (Collapsed State) ────────────────────────── */
+#mm-mini-view {
+  padding: 8px;
+  cursor: pointer;
+}
+
+#mm-container.mm-expanded #mm-mini-view {
+  display: none;
+}
+
+/* Blips track — the radar map */
+#mm-blips-track {
+  position: relative;
+  height: 58px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+
+/* Scanline overlay effect */
+#mm-blips-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0, 0, 0, 0.08) 3px,
+    rgba(0, 0, 0, 0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+#mm-blips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 5px;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.mm-blip {
+  height: 4px;
+  border-radius: 2px;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.mm-blip:hover {
+  opacity: 1;
+  transform: scaleX(1.03) scaleY(1.3);
+}
+
+.mm-blip.mm-blip-active {
+  opacity: 1;
+  transform: scaleY(1.5);
+}
+
+.mm-blip-user {
+  background: linear-gradient(90deg, #00c3ff, #007bff);
+}
+
+.mm-blip-user.mm-blip-active {
+  box-shadow: 0 0 8px rgba(0, 195, 255, 0.8), 0 0 16px rgba(0, 195, 255, 0.4);
+}
+
+.mm-blip-assistant {
+  background: linear-gradient(90deg, #ff4444, #cc2222);
+}
+
+.mm-blip-assistant.mm-blip-active {
+  box-shadow: 0 0 8px rgba(255, 68, 68, 0.8), 0 0 16px rgba(255, 68, 68, 0.4);
+}
+
+/* Viewport position box (like the white square in LoL minimap) */
+#mm-viewport-box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(0, 195, 255, 0.08);
+  border: 1px solid rgba(0, 195, 255, 0.45);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+  transition: top 0.15s ease, height 0.15s ease;
+  box-shadow: inset 0 0 8px rgba(0, 195, 255, 0.08);
+}
+
+/* Last user message preview */
+#mm-last-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mm-last-role {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #00c3ff;
+  padding: 2px 5px;
+  background: rgba(0, 195, 255, 0.1);
+  border: 1px solid rgba(0, 195, 255, 0.2);
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-top: 0.5px;
+}
+
+#mm-last-text {
+  font-size: 9.5px;
+  color: rgba(200, 214, 229, 0.55);
+  line-height: 1.45;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* ─── Expanded View ──────────────────────────────────────── */
+#mm-expanded-view {
+  display: none;
+  flex-direction: column;
+}
+
+#mm-container.mm-expanded #mm-expanded-view {
+  display: flex;
+}
+
+/* Search bar */
+#mm-search-bar {
+  padding: 8px 10px 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+#mm-search {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 11px;
+  color: #c8d6e5;
+  outline: none;
+  transition: all 0.25s ease;
+  box-sizing: border-box;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+#mm-search::placeholder {
+  color: rgba(200, 214, 229, 0.28);
+}
+
+#mm-search:focus {
+  border-color: rgba(0, 195, 255, 0.38);
+  background: rgba(0, 195, 255, 0.05);
+  box-shadow: 0 0 0 3px rgba(0, 195, 255, 0.08);
+}
+
+/* Message list */
+#mm-msg-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* Custom scrollbar */
+#mm-msg-list::-webkit-scrollbar {
+  width: 3px;
+}
+
+#mm-msg-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#mm-msg-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 195, 255, 0.18);
+  border-radius: 2px;
+}
+
+#mm-msg-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 195, 255, 0.38);
+}
+
+/* Message items */
+.mm-msg-item {
+  padding: 8px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+  border-left-width: 2.5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.mm-msg-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.mm-msg-item:hover::before {
+  opacity: 1;
+}
+
+.mm-msg-item:hover {
+  transform: translateX(3px);
+}
+
+/* User messages */
+.mm-msg-user {
+  background: rgba(0, 195, 255, 0.05);
+  border-color: rgba(0, 195, 255, 0.35);
+}
+
+.mm-msg-user::before {
+  background: linear-gradient(90deg, rgba(0, 195, 255, 0.05), transparent);
+}
+
+.mm-msg-user:hover {
+  background: rgba(0, 195, 255, 0.1);
+  border-color: rgba(0, 195, 255, 0.6);
+  box-shadow: 0 0 14px rgba(0, 195, 255, 0.08), inset 0 0 20px rgba(0, 195, 255, 0.03);
+}
+
+/* AI messages */
+.mm-msg-assistant {
+  background: rgba(255, 68, 68, 0.05);
+  border-color: rgba(255, 68, 68, 0.3);
+}
+
+.mm-msg-assistant::before {
+  background: linear-gradient(90deg, rgba(255, 68, 68, 0.05), transparent);
+}
+
+.mm-msg-assistant:hover {
+  background: rgba(255, 68, 68, 0.1);
+  border-color: rgba(255, 68, 68, 0.6);
+  box-shadow: 0 0 14px rgba(255, 68, 68, 0.08), inset 0 0 20px rgba(255, 68, 68, 0.03);
+}
+
+/* Active (currently viewed) message */
+.mm-msg-item.mm-msg-active {
+  background: rgba(0, 195, 255, 0.1) !important;
+  border-color: rgba(0, 195, 255, 0.65) !important;
+  box-shadow: 0 0 18px rgba(0, 195, 255, 0.12) !important;
+}
+
+.mm-msg-assistant.mm-msg-active {
+  background: rgba(255, 68, 68, 0.1) !important;
+  border-color: rgba(255, 68, 68, 0.65) !important;
+  box-shadow: 0 0 18px rgba(255, 68, 68, 0.12) !important;
+}
+
+/* Role badge inside message item */
+.mm-msg-role-badge {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+  opacity: 0.65;
+}
+
+.mm-msg-user .mm-msg-role-badge { color: #00c3ff; }
+.mm-msg-assistant .mm-msg-role-badge { color: #ff4444; }
+
+/* Message number */
+.mm-msg-num {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  font-size: 8px;
+  color: rgba(255, 255, 255, 0.15);
+  font-weight: 600;
+}
+
+/* Message preview text */
+.mm-msg-preview {
+  font-size: 10.5px;
+  color: rgba(200, 214, 229, 0.65);
+  line-height: 1.5;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.mm-msg-item:hover .mm-msg-preview {
+  color: rgba(200, 214, 229, 0.92);
+}
+
+/* ─── Footer ─────────────────────────────────────────────── */
+#mm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+#mm-msg-count {
+  font-size: 9px;
+  color: rgba(200, 214, 229, 0.3);
+  letter-spacing: 0.2px;
+}
+
+.mm-platform-badge {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: rgba(0, 195, 255, 0.45);
+  padding: 2px 6px;
+  border: 1px solid rgba(0, 195, 255, 0.14);
+  border-radius: 5px;
+  background: rgba(0, 195, 255, 0.04);
+}
+
+/* ─── Empty states ───────────────────────────────────────── */
+.mm-empty {
+  text-align: center;
+  padding: 28px 16px;
+  font-size: 10.5px;
+  color: rgba(200, 214, 229, 0.28);
+  line-height: 1.6;
+}
+
+.mm-empty-icon {
+  font-size: 22px;
+  display: block;
+  margin-bottom: 8px;
+  opacity: 0.4;
+}
+
+.mm-no-msgs {
+  text-align: center;
+  padding: 12px;
+  font-size: 9.5px;
+  color: rgba(200, 214, 229, 0.28);
+}
+
+/* ─── Flash highlight on target message ──────────────────── */
+.mm-highlight-flash {
+  outline: 2px solid #00c3ff !important;
+  outline-offset: 4px !important;
+  border-radius: 8px !important;
+  animation: mm-flash-anim 2.2s ease-in-out forwards !important;
+}
+
+@keyframes mm-flash-anim {
+  0%   { outline-color: rgba(0, 195, 255, 0); box-shadow: none; }
+  10%  { outline-color: #00c3ff; box-shadow: 0 0 0 6px rgba(0, 195, 255, 0.15), 0 0 30px rgba(0, 195, 255, 0.25); }
+  40%  { outline-color: rgba(0, 195, 255, 0.7); box-shadow: 0 0 0 4px rgba(0, 195, 255, 0.1), 0 0 20px rgba(0, 195, 255, 0.15); }
+  100% { outline-color: rgba(0, 195, 255, 0); box-shadow: none; }
+}
+
+/* ─── Legend strip ───────────────────────────────────────── */
+#mm-legend {
+  display: flex;
+  gap: 10px;
+  padding: 0 10px 7px;
+  align-items: center;
+}
+
+.mm-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 8.5px;
+  color: rgba(200, 214, 229, 0.35);
+}
+
+.mm-legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mm-legend-dot-user { background: #00c3ff; }
+.mm-legend-dot-ai { background: #ff4444; }

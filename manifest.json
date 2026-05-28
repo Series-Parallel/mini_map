@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "MiniMap - AI Chat Navigator",
+  "version": "1.0.0",
+  "description": "Navigate long AI chats instantly with a game-style minimap. Works on ChatGPT, Claude, and Perplexity. Stay in grind mode!",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*"
+      ],
+      "js": ["content.js"],
+      "css": ["minimap.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "MiniMap - AI Chat Navigator"
+  }
+}
